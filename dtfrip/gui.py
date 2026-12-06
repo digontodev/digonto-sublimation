@@ -6,11 +6,11 @@ import threading
 import time
 import uuid
 
-from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QImageReader, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QSizePolicy, QStackedWidget, QStyledItemDelegate, QTabBar, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QLayout, QListWidget, QListWidgetItem, QFileDialog, QFormLayout, QFrame, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar, QPushButton,
-                               QScrollArea, QSlider, QSpinBox, QSplitter, QTabWidget, QTableWidget, QVBoxLayout, QWidget)
+                               QScrollArea, QSlider, QSpinBox, QSplitter, QStyle, QTabWidget, QTableWidget, QVBoxLayout, QWidget)
 
 from . import __version__, backend
 from .flavor import FLAVOR, SLUG, TAGLINE, TITLE
@@ -381,25 +381,32 @@ class CanvasView(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.fillRect(self.rect(), QColor("#D9D2E6"))
+        p.fillRect(self.rect(), QColor("#2A2440"))          # the desk (prototype)
         pr, k = self._page_rect()
         R = self.RULER
-        p.fillRect(0, 0, self.width(), R, QColor("#EDE6F4"))
-        p.fillRect(0, 0, R, self.height(), QColor("#EDE6F4"))
+        p.fillRect(0, 0, self.width(), R, QColor("#1D1640"))
+        p.fillRect(0, 0, R, self.height(), QColor("#1D1640"))
         p.setPen(QColor("#9C8FB5"))
         p.drawLine(0, R, self.width(), R)
         p.drawLine(R, 0, R, self.height())
-        p.setPen(QColor("#4A3A66"))
+        p.setPen(QColor("#BBA6CF"))
         f = p.font()
         f.setPixelSize(10)
         p.setFont(f)
         p.drawText(2, 13, "cm")
         if pr is None:
-            p.setPen(QColor("#6B5C86"))
+            p.setPen(QColor("#9C8FB5"))
             p.drawText(self.rect(), Qt.AlignCenter, "Add artwork to see the page")
             return
         # page with shadow
-        p.fillRect(pr.translated(4, 4), QColor(60, 40, 90, 60))
+        p.save()                                              # soft shadow under the film (0 10px 40px)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        for k in range(10, 0, -1):
+            g = k * 3.6
+            p.setBrush(QColor(0, 0, 0, 9))
+            p.drawRoundedRect(QRectF(pr).adjusted(-g, -g + 10, g, g + 10), g, g)
+        p.restore()
         p.drawPixmap(pr, self.pix)
         p.setPen(QPen(QColor("#6B5C86"), 1))
         p.drawRect(pr.adjusted(0, 0, -1, -1))
@@ -612,6 +619,48 @@ class CloseCornerDelegate(QStyledItemDelegate):
         p.restore()
 
 
+class QueueRow(CloseCornerDelegate):
+    """PRINT QUEUE row (prototype): picture, name, size and copies; amber when chosen; x on the right"""
+    def sizeHint(self, opt, idx):
+        return QSize(opt.rect.width(), 54)
+
+    @staticmethod
+    def close_rect(r):
+        return QRect(r.right() - 24, r.center().y() - 9, 18, 18)
+
+    def paint(self, p, opt, idx):
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(opt.rect).adjusted(0, 2, -1, -2)
+        sel = bool(opt.state & QStyle.State_Selected)
+        if sel:
+            p.setPen(Qt.NoPen); p.setBrush(QColor(255, 179, 71, 41)); p.drawRoundedRect(r, 8, 8)
+        elif opt.state & QStyle.State_MouseOver:
+            p.setPen(Qt.NoPen); p.setBrush(QColor(255, 255, 255, 13)); p.drawRoundedRect(r, 8, 8)
+        ic = idx.data(Qt.DecorationRole)
+        x = r.left() + 8
+        if ic is not None and not ic.isNull():
+            pm = ic.pixmap(36, 36)
+            p.drawPixmap(int(x), int(r.center().y() - 18), pm)
+            x += 44
+        f = QFont(opt.font); f.setPixelSize(13)
+        p.setFont(f)
+        p.setPen(QColor("#FFD08A") if sel else QColor("#F3EAF7"))
+        tr = QRectF(x, r.top() + 7, r.right() - x - 30, 18)
+        p.drawText(tr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(str(idx.data(Qt.DisplayRole) or ""), Qt.ElideRight, int(tr.width())))
+        sub = idx.data(Qt.UserRole + 1) or ""
+        f.setPixelSize(11); p.setFont(f)
+        p.setPen(QColor("#BBA6CF"))
+        p.drawText(QRectF(x, r.top() + 26, r.right() - x - 30, 16), Qt.AlignLeft | Qt.AlignVCenter, sub)
+        c = self.close_rect(opt.rect)
+        if opt.state & QStyle.State_MouseOver or sel:
+            p.setPen(QPen(QColor("#F3EAF7"), 1.6))
+            m = 5
+            p.drawLine(c.left() + m, c.top() + m, c.right() - m + 1, c.bottom() - m + 1)
+            p.drawLine(c.right() - m + 1, c.top() + m, c.left() + m, c.bottom() - m + 1)
+        p.restore()
+
+
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -639,17 +688,29 @@ class Window(QMainWindow):
             QTimer.singleShot(2500, self.weekly_check)
         self.maint_index = self.tabs.count() - 1 if FLAVOR == "sub" else 1
         self.tabs.tabBar().hide()                       # the left bar switches the pages now
+        # prototype tool bar: Open, Mirror … the print mode, Print, gear
+        self.mirror_btn = QPushButton("  Mirror")
+        fr = getattr(ui, "_dg_frame", None)
+        if fr is not None:
+            self.mirror_btn.setIcon(fr.stroke_icon("M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5", 16, "#F3EAF7", 2.0))
+        self.mirror_btn.setCheckable(True)
+        self.mirror_btn.setFixedHeight(32)
+        self.mirror_btn.setToolTip("Print mirrored (needed for transfers)")
+        self.mirror_btn.toggled.connect(lambda on: self.checks["mirror"].setChecked(on))
+        self.checks["mirror"].toggled.connect(lambda on: (self.mirror_btn.blockSignals(True), self.mirror_btn.setChecked(on), self.mirror_btn.blockSignals(False)))
+        self.mode_lbl = QLabel("Sublimation: C M Y K + light inks" if FLAVOR == "sub" else "Colour + white in one run")
+        self.mode_lbl.setStyleSheet("/*dg-keep*/font-size:13px; color:#C9B6DA; padding:0 8px; background:transparent;")
         self.rail = ui.Rail(
-            [("new", "new", "New job - remove all artwork", self.clear_items),
-             ("open", "open", "Add artwork (PNG, JPG, TIFF, PDF, SVG …)", lambda: (self.tabs.setCurrentIndex(0), self.pick_files())),
-             ("save", "save", "Save the print file", lambda: self.start_print(False)),
-             ("print", "print", "Print", lambda: self.start_print(True)),
-             None,
-             ("job", "pages", "The print job", lambda: self.rail_page(0)),
-             ("maint", "repair", "Maintenance (nozzle check, cleaning …)", lambda: self.rail_page(self.maint_index))],
-            [("settings", "settings", "Settings - printer, connection, profiles", lambda: self.rail_page(2))])
-        for k in ("job", "maint", "settings"):
-            self.rail.button(k).setCheckable(True)
+            [("open", "open", "Add artwork (PNG, JPG, TIFF, PDF, SVG …)", lambda: (self.rail_page(0), self.pick_files())),
+             self.mirror_btn,
+             ("export", "print", "Print", lambda: self.start_print(True))],
+            [("settings", "settings", "Settings, maintenance and help", self.gear_menu)])
+        if "export" in self.rail.buttons:
+            self.rail.buttons["export"].setText("  Print")
+            if fr is not None:
+                self.rail.buttons["export"].setIcon(fr.stroke_icon("M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z", 16, "#2A1241", 2.0))
+        if hasattr(self.rail, "_right"):
+            self.rail._right.insert(0, self.mode_lbl)
         self.rail_page(0)
         body = QWidget()
         bh = QHBoxLayout(body)
@@ -659,6 +720,7 @@ class Window(QMainWindow):
         bh.addWidget(self.tabs, 1)
         ui.wrap_with_header(self, ui.make_header(TITLE, TAGLINE,
                                                  icon, self.about, self.pill), body)
+        self.pill.hide()                                # the printer state is shown in the PRINTER panel now (prototype)
         for cb in self.findChildren(QComboBox):            # drop-downs may shrink with the panel
             cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             cb.setMinimumContentsLength(8)
@@ -676,7 +738,7 @@ class Window(QMainWindow):
         strip = getattr(self, "strip", None)
         if strip is not None and obj is strip.viewport() and ev.type() == QEvent.MouseButtonPress:
             idx = strip.indexAt(ev.position().toPoint())
-            if idx.isValid() and CloseCornerDelegate.close_rect(strip.visualRect(idx)).contains(ev.position().toPoint()):
+            if idx.isValid() and QueueRow.close_rect(strip.visualRect(idx)).contains(ev.position().toPoint()):
                 items = (self.S or {}).get("items", [])
                 if 0 <= idx.row() < len(items):
                     self.remove_item(items[idx.row()]["index"])
@@ -686,7 +748,80 @@ class Window(QMainWindow):
     def rail_page(self, i):
         self.tabs.setCurrentIndex(i)
         for k, idx in (("job", 0), ("maint", self.maint_index), ("settings", 2)):
-            self.rail.button(k).setChecked(idx == i)
+            if k in getattr(self.rail, "buttons", {}):
+                self.rail.button(k).setChecked(idx == i)
+
+    def gear_menu(self):
+        from PySide6.QtWidgets import QMenu
+        from PySide6.QtCore import QPoint
+        m = QMenu(self)
+        m.addAction("The print job", lambda: self.rail_page(0))
+        m.addAction("Maintenance (nozzle check, cleaning …)", lambda: self.rail_page(self.maint_index))
+        m.addAction("Settings (printer, connection, profiles)", lambda: self.rail_page(2))
+        m.addSeparator()
+        m.addAction("Add artwork …", lambda: (self.rail_page(0), self.pick_files()))
+        m.addAction("Save the print file only …", lambda: self.start_print(False))
+        m.addAction("New job (remove all artwork)", self.clear_items)
+        m.addSeparator()
+        m.addAction("About " + TITLE, self.about)
+        b = self.rail.button("settings")
+        m.exec(b.mapToGlobal(b.rect().bottomRight()) - QPoint(m.sizeHint().width(), -4))
+
+    def _quick_panel(self):
+        """top of the right column (prototype): printer state, the two amounts and the head buttons"""
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(14, 12, 14, 8)
+        v.setSpacing(6)
+
+        def title(t):
+            l = QLabel(t)
+            l.setStyleSheet("/*dg-keep*/font-size:11px; font-weight:700; color:#BBA6CF; letter-spacing:1px; background:transparent;")
+            return l
+        v.addWidget(title("PRINTER"))
+        self.pill2 = QLabel(self.pill.text() if self.pill.text() not in ("...", "") else "Looking for the printer …")
+        self.pill2.setWordWrap(True)
+        self.pill2.setStyleSheet("/*dg-keep*/font-size:13px; color:#F3EAF7; background:transparent;")
+        v.addWidget(self.pill2)
+        v.addSpacing(4)
+        v.addWidget(title("INK"))
+        sq = ("/*dg-keep*/QSlider{min-height:18px;} QSlider::groove:horizontal{height:4px; border-radius:2px; background:rgba(255,255,255,0.15);}"
+              " QSlider::sub-page:horizontal{height:4px; border-radius:2px; background:#FFB347;}"
+              " QSlider::handle:horizontal{width:14px; height:14px; margin:-5px 0; border-radius:7px; background:#FFFFFF;}")
+        pairs = [("Colour amount", self.colour_amount)] if FLAVOR == "sub" else [("White amount", self.white_amount), ("Colour amount", self.colour_amount)]
+        self.quick_sl = []
+        for name, src in pairs:
+            row = QHBoxLayout()
+            n = QLabel(name)
+            n.setStyleSheet("/*dg-keep*/font-size:12px; color:#F3EAF7; background:transparent;")
+            val = QLabel(f"{src.value()}%")
+            val.setStyleSheet("/*dg-keep*/font-size:12px; color:#BBA6CF; background:transparent;")
+            row.addWidget(n)
+            row.addStretch(1)
+            row.addWidget(val)
+            v.addLayout(row)
+            q = QSlider(Qt.Horizontal)
+            q.setRange(src.minimum(), src.maximum())
+            q.setValue(src.value())
+            q.setStyleSheet(sq)
+            q.valueChanged.connect(lambda x, src=src, val=val: (src.setValue(x), val.setText(f"{x}%")))
+            src.valueChanged.connect(lambda x, q=q, val=val: (q.blockSignals(True), q.setValue(x), q.blockSignals(False), val.setText(f"{x}%")))
+            v.addWidget(q)
+            self.quick_sl.append(q)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        if FLAVOR == "sub":
+            b = QPushButton("Print test strip")
+            b.clicked.connect(lambda: self.drv_print_page("check"))
+            row.addWidget(b)
+        else:
+            for text, act in (("Nozzle check", "nozzle"), ("Clean head", "clean")):
+                b = QPushButton(text)
+                b.setToolTip("Load film in the rear tray first" if act == "nozzle" else "A normal head cleaning (uses a little ink)")
+                b.clicked.connect(lambda _=False, a=act: self.maint(a))
+                row.addWidget(b)
+        v.addLayout(row)
+        return w
 
     # ------------------------------------------------------------------ build: print
     def build_print(self):
@@ -1201,14 +1336,20 @@ class Window(QMainWindow):
         g = QGridLayout(w)
         g.setContentsMargins(8, 8, 8, 8)
         g.setSpacing(8)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setSpacing(0)
         left = QWidget()
+        left.setObjectName("dgQueue")
         left.setFixedWidth(250)
+        left.setAttribute(Qt.WA_StyledBackground, True)
+        left.setStyleSheet("/*dg-keep*/QWidget#dgQueue{background:transparent; border-right:1px solid rgba(255,255,255,0.10);}")
         lv = QVBoxLayout(left)
-        lv.setContentsMargins(0, 0, 0, 0)
-        lv.addWidget(self.sel_thumb)
-        lv.addWidget(self._bar_title("Image information"))
-        lv.addWidget(self.info)
-        lv.addStretch()
+        lv.setContentsMargins(14, 14, 14, 14)
+        lv.setSpacing(8)
+        qt_ = QLabel("PRINT QUEUE")
+        qt_.setStyleSheet("/*dg-keep*/font-size:11px; font-weight:700; color:#BBA6CF; letter-spacing:1px; background:transparent;")
+        lv.addWidget(qt_)
+        self._queue_box = lv
         g.addWidget(left, 0, 0)
         # middle: the Digonto start screen while there is no artwork, the page as soon as there is
         self.centre = QStackedWidget()
@@ -1224,9 +1365,13 @@ class Window(QMainWindow):
         g.addWidget(self.centre, 0, 1)
         # right: tabs at the bottom (Layout | Printer | Color | White), job controls under them
         right = QWidget()
-        right.setFixedWidth(250)
+        right.setObjectName("dgRight")
+        right.setFixedWidth(270)
+        right.setAttribute(Qt.WA_StyledBackground, True)
+        right.setStyleSheet("/*dg-keep*/QWidget#dgRight{background:transparent; border-left:1px solid rgba(255,255,255,0.10);}")
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
+        rv.addWidget(self._quick_panel())
         tabs = QTabWidget()
         tabs.setTabPosition(QTabWidget.South)
         tabs.setUsesScrollButtons(False)
@@ -1332,37 +1477,55 @@ class Window(QMainWindow):
         rv.addWidget(tabs, 1)
         rv.addWidget(self._job_controls())
         fit_column(right)
-        g.addWidget(right, 0, 2, 2, 1)
+        g.addWidget(right, 0, 2, 1, 1)
         # bottom strip of thumbnails
         self.strip = QListWidget()
-        self.strip.setViewMode(QListWidget.IconMode)
-        self.strip.setFlow(QListWidget.LeftToRight)
-        self.strip.setWrapping(False)
-        self.strip.setMovement(QListWidget.Static)
-        self.strip.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
-        self.strip.setSpacing(6)
-        self.strip.setFixedHeight(118)
-        self.strip.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.strip.setIconSize(QSize(36, 36))
+        self.strip.setFrameShape(QFrame.NoFrame)
+        self.strip.setStyleSheet("/*dg-keep*/QListWidget{background:transparent; border:none; outline:0;}")
+        self.strip.viewport().setAutoFillBackground(False)
+        self.strip.setMouseTracking(True)
         self.strip.currentRowChanged.connect(self._strip_clicked)
-        sb = QWidget()
-        sbl = QHBoxLayout(sb)
-        sbl.setContentsMargins(0, 0, 0, 0)
-        sbl.setSpacing(8)
-        sbl.addWidget(self.strip, 1)
-        bc = QVBoxLayout()
-        bc.setSpacing(6)
-        self.strip.setToolTip("Click a picture to select it - the small x in its corner takes it off the page")
-        self.strip.setItemDelegate(CloseCornerDelegate(self.strip))
+        self.strip.setToolTip("Click a picture to choose it - the x on the right takes it off the page")
+        self.strip.setItemDelegate(QueueRow(self.strip))
         self.strip.viewport().installEventFilter(self)
-        for b in (self.add_btn, self.clr_btn):
-            b.setFixedWidth(130)
-            bc.addWidget(b)
-        bc.addStretch()
-        sbl.addLayout(bc)
-        g.addWidget(sb, 1, 0, 1, 2)
+        self.strip.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.strip.customContextMenuRequested.connect(self._queue_menu)
+        lv = self._queue_box
+        lv.addWidget(self.strip, 1)
+        info_t = QLabel("IMAGE")
+        info_t.setStyleSheet("/*dg-keep*/font-size:11px; font-weight:700; color:#BBA6CF; letter-spacing:1px; background:transparent;")
+        lv.addWidget(info_t)
+        lv.addWidget(self.info)
+        self.sel_thumb.setParent(self)
+        self.sel_thumb.hide()
+        self.add_btn.setText("  Add image")
+        fr = getattr(ui, "_dg_frame", None)
+        if fr is not None:
+            self.add_btn.setIcon(fr.stroke_icon("M12 5v14M5 12h14", 16, "#F3EAF7", 2.0))
+        self.add_btn.setFixedHeight(34)
+        self.add_btn.setStyleSheet("/*dg-keep*/QPushButton{text-align:left; padding:0 12px; border:1px solid rgba(255,255,255,0.18); border-radius:8px;"
+                                   " background:transparent; color:#F3EAF7; font-weight:600; min-height:32px;} QPushButton:hover{background:rgba(255,255,255,0.08);}")
+        lv.addWidget(self.add_btn)
+        self.clr_btn.setParent(self)
+        self.clr_btn.hide()
         g.setColumnStretch(1, 1)
         g.setRowStretch(0, 1)
         return w
+
+    def _queue_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        it = self.strip.itemAt(pos)
+        items = (self.S or {}).get("items", [])
+        if it is not None:
+            row = self.strip.row(it)
+            if 0 <= row < len(items):
+                m.addAction("Remove from the queue", lambda: self.remove_item(items[row]["index"]))
+        m.addAction("Add image …", self.pick_files)
+        a = m.addAction("Remove all", self.clear_items)
+        a.setEnabled(bool(items))
+        m.exec(self.strip.viewport().mapToGlobal(pos))
 
     # ---- selection, info, thumbnails
     def _sel_row(self):
@@ -1920,11 +2083,12 @@ class Window(QMainWindow):
         if self.strip is not None:
             self.strip.clear()
             for it in self.S["items"]:
-                li = QListWidgetItem()
+                li = QListWidgetItem(QIcon(item_thumb(it["path"], 36)), it.get("name") or it["file"])
                 li.setToolTip(it.get("name") or it["file"])
-                li.setSizeHint(QSize(THUMB_SIZE + 22, THUMB_SIZE + 38))
+                cp = int(it.get("copies", 1))
+                li.setData(Qt.UserRole + 1, f"{it['w'] / 10:.0f} × {it['h'] / 10:.0f} cm · {cp} cop{'y' if cp == 1 else 'ies'}")
+                li.setSizeHint(QSize(200, 54))
                 self.strip.addItem(li)
-                self.strip.setItemWidget(li, self._thumb_card(it))
         if t.rowCount():
             row = keep if 0 <= keep < t.rowCount() else 0
             t.selectRow(row)
