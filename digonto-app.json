@@ -1,7 +1,7 @@
 {
   "slug": "digonto-sublimation",
   "name": "Digonto Sublimation",
-  "version": "1.6.17",
+  "version": "1.6.18",
   "comment": "Sublimation printing for 4-ink Epson printers through the driver: mirror, ICC, ink fine-tuning",
   "entry": "digonto_sublimation.py",
   "files": [
@@ -12,7 +12,9 @@
     "profiles",
     "assets",
     "requirements.txt",
-    "README.txt"
+    "README.txt",
+    "digonto_i18n.py",
+    "i18n"
   ],
   "requirements": "requirements.txt",
   "check": "import numpy, fitz, PIL, PySide6.QtWidgets; import dtfrip.core as c, dtfrip.gui; c.lib()",
