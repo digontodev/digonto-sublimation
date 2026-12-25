@@ -1,4 +1,10 @@
 """Digonto DTFRIP window (Qt). The engine runs inside the program; the window also does the white-ink keep-alive."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import json
 import os
 import sys
@@ -456,7 +462,7 @@ class InkChannelDialog(QDialog):
 
     def __init__(self, parent, channels, flavor, inks):
         super().__init__(parent)
-        self.setWindowTitle("Ink channels")
+        self.setWindowTitle(_t("Ink channels"))
         self.flavor = flavor
         self.inks = list(inks)                       # inks this program can print
         self.setMinimumWidth(560)
@@ -478,7 +484,7 @@ class InkChannelDialog(QDialog):
                 cb.addItem(ink_icon(k), INK_LABEL[k], k)
             cb.setCurrentIndex(max(0, cb.findData(chs[i])))
             cb.currentIndexChanged.connect(lambda _=0, r=i: self._changed(r))
-            up, dn = QPushButton("Up"), QPushButton("Down")
+            up, dn = QPushButton(_t("Up")), QPushButton(_t("Down"))
             for b in (up, dn):
                 b.setFixedWidth(68)
             up.clicked.connect(lambda _=False, r=i: self._swap(r, r - 1))
@@ -490,7 +496,7 @@ class InkChannelDialog(QDialog):
             self.rows.append(cb)
         lay.addLayout(grid)
         pr = QHBoxLayout()
-        pr.addWidget(QLabel("Quick set:"))
+        pr.addWidget(QLabel(_t("Quick set:")))
         presets = ([("4 inks", ["C", "M", "Y", "K"]), ("6 inks (+ light C/M)", ["C", "M", "Y", "K", "LC", "LM"])]
                    if flavor == "sub" else
                    [("Standard", ["Y", "K", "W1", "W2", "M", "C"]), ("Colour only", ["Y", "K", "M", "C"]),
@@ -689,16 +695,16 @@ class Window(QMainWindow):
         self.maint_index = self.tabs.count() - 1 if FLAVOR == "sub" else 1
         self.tabs.tabBar().hide()                       # the left bar switches the pages now
         # prototype tool bar: Open, Mirror … the print mode, Print, gear
-        self.mirror_btn = QPushButton("  Mirror")
+        self.mirror_btn = QPushButton(_t("  Mirror"))
         fr = getattr(ui, "_dg_frame", None)
         if fr is not None:
             self.mirror_btn.setIcon(fr.stroke_icon("M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5", 16, "#F3EAF7", 2.0))
         self.mirror_btn.setCheckable(True)
         self.mirror_btn.setFixedHeight(32)
-        self.mirror_btn.setToolTip("Print mirrored (needed for transfers)")
+        self.mirror_btn.setToolTip(_t("Print mirrored (needed for transfers)"))
         self.mirror_btn.toggled.connect(lambda on: self.checks["mirror"].setChecked(on))
         self.checks["mirror"].toggled.connect(lambda on: (self.mirror_btn.blockSignals(True), self.mirror_btn.setChecked(on), self.mirror_btn.blockSignals(False)))
-        self.mode_lbl = QLabel("Sublimation: C M Y K + light inks" if FLAVOR == "sub" else "Colour + white in one run")
+        self.mode_lbl = QLabel(_t("Sublimation: C M Y K + light inks") if FLAVOR == "sub" else "Colour + white in one run")
         self.mode_lbl.setStyleSheet("/*dg-keep*/font-size:13px; color:#C9B6DA; padding:0 8px; background:transparent;")
         self.rail = ui.Rail(
             [("open", "open", "Add artwork (PNG, JPG, TIFF, PDF, SVG …)", lambda: (self.rail_page(0), self.pick_files())),
@@ -706,7 +712,7 @@ class Window(QMainWindow):
              ("export", "print", "Print", lambda: self.start_print(True))],
             [("settings", "settings", "Settings, maintenance and help", self.gear_menu)])
         if "export" in self.rail.buttons:
-            self.rail.buttons["export"].setText("  Print")
+            self.rail.buttons["export"].setText(_t("  Print"))
             if fr is not None:
                 self.rail.buttons["export"].setIcon(fr.stroke_icon("M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z", 16, "#2A1241", 2.0))
         if hasattr(self.rail, "_right"):
@@ -755,15 +761,15 @@ class Window(QMainWindow):
         from PySide6.QtWidgets import QMenu
         from PySide6.QtCore import QPoint
         m = QMenu(self)
-        m.addAction("The print job", lambda: self.rail_page(0))
-        m.addAction("Maintenance (nozzle check, cleaning …)", lambda: self.rail_page(self.maint_index))
-        m.addAction("Settings (printer, connection, profiles)", lambda: self.rail_page(2))
+        m.addAction(_t("The print job"), lambda: self.rail_page(0))
+        m.addAction(_t("Maintenance (nozzle check, cleaning …)"), lambda: self.rail_page(self.maint_index))
+        m.addAction(_t("Settings (printer, connection, profiles)"), lambda: self.rail_page(2))
         m.addSeparator()
-        m.addAction("Add artwork …", lambda: (self.rail_page(0), self.pick_files()))
-        m.addAction("Save the print file only …", lambda: self.start_print(False))
-        m.addAction("New job (remove all artwork)", self.clear_items)
+        m.addAction(_t("Add artwork …"), lambda: (self.rail_page(0), self.pick_files()))
+        m.addAction(_t("Save the print file only …"), lambda: self.start_print(False))
+        m.addAction(_t("New job (remove all artwork)"), self.clear_items)
         m.addSeparator()
-        m.addAction("About " + TITLE, self.about)
+        m.addAction(_t("About ") + TITLE, self.about)
         b = self.rail.button("settings")
         m.exec(b.mapToGlobal(b.rect().bottomRight()) - QPoint(m.sizeHint().width(), -4))
 
@@ -811,13 +817,13 @@ class Window(QMainWindow):
         row = QHBoxLayout()
         row.setSpacing(8)
         if FLAVOR == "sub":
-            b = QPushButton("Print test strip")
+            b = QPushButton(_t("Print test strip"))
             b.clicked.connect(lambda: self.drv_print_page("check"))
             row.addWidget(b)
         else:
             for text, act in (("Nozzle check", "nozzle"), ("Clean head", "clean")):
                 b = QPushButton(text)
-                b.setToolTip("Load film in the rear tray first" if act == "nozzle" else "A normal head cleaning (uses a little ink)")
+                b.setToolTip(_t("Load film in the rear tray first") if act == "nozzle" else "A normal head cleaning (uses a little ink)")
                 b.clicked.connect(lambda _=False, a=act: self.maint(a))
                 row.addWidget(b)
         v.addLayout(row)
@@ -833,11 +839,11 @@ class Window(QMainWindow):
         self.channels = list(_rip.DEFAULT_CHANNELS)
         self.table = DropTable(self.add_files)
         self.table.itemSelectionChanged.connect(self._sel_changed)
-        self.add_btn = QPushButton("Add artwork ...")
+        self.add_btn = QPushButton(_t("Add artwork ..."))
         self.add_btn.clicked.connect(self.pick_files)
-        self.clr_btn = QPushButton("Remove all")
+        self.clr_btn = QPushButton(_t("Remove all"))
         self.clr_btn.clicked.connect(self.clear_items)
-        self.hint = QLabel("Drag PNG / TIFF / JPG / PDF / SVG files into the window." + ("" if FLAVOR == "sub" else " Use PNG with a transparent background for DTF."))
+        self.hint = QLabel(_t("Drag PNG / TIFF / JPG / PDF / SVG files into the window.") + ("" if FLAVOR == "sub" else " Use PNG with a transparent background for DTF."))
         self.hint.setStyleSheet("color:#6B5C86")
         self.hint.setWordWrap(True)
         self.preset = QComboBox()
@@ -860,7 +866,7 @@ class Window(QMainWindow):
         self.out_dpi = QComboBox()
         for d_ in (300, 360, 600, 720, 1200):
             self.out_dpi.addItem(f"{d_} dpi", d_)
-        self.sharpen = QCheckBox("Sharpen a little")
+        self.sharpen = QCheckBox(_t("Sharpen a little"))
         self.checks = {}
         labels = {"white_w1": "White 1", "white_w2": "White 2",
                   "mirror": "Mirror (transfer paper)" if FLAVOR == "sub" else "Mirror (DTF)",
@@ -887,8 +893,8 @@ class Window(QMainWindow):
             self.ink_rows[k] = (lb, s, c)
         self.chan_chips = QLabel("")
         self.chan_chips.setWordWrap(True)
-        self.chan_btn = QPushButton("Ink channels ...")
-        self.chan_btn.setToolTip("Which ink is in which tank, the order, and which channels are off (up to 8)")
+        self.chan_btn = QPushButton(_t("Ink channels ..."))
+        self.chan_btn.setToolTip(_t("Which ink is in which tank, the order, and which channels are off (up to 8)"))
         self.chan_btn.clicked.connect(self.open_channels)
         # paper size (any size from A6 to A3, or your own width x length)
         self.page = QComboBox()
@@ -916,7 +922,7 @@ class Window(QMainWindow):
                               "The L1800 prints up to A3+ (330 mm wide) - choose A3 under Layout > Paper size.")
         self.device = QComboBox()
         self.device.setEditable(True)
-        self.device.lineEdit().setPlaceholderText("Auto  (/dev/usb/lp0 | cups:QUEUE | win:PRINTER NAME)")
+        self.device.lineEdit().setPlaceholderText(_t("Auto  (/dev/usb/lp0 | cups:QUEUE | win:PRINTER NAME)"))
         self.conninfo = QLabel("")
         self.conninfo.setWordWrap(True)
         self.conninfo.setStyleSheet("color:#6B5C86")
@@ -938,7 +944,7 @@ class Window(QMainWindow):
         self.feed = ispin(0, 89, 2)
         self.passes = ispin(0, 12)
         self.white_passes = ispin(0, 12)
-        self.feed.setToolTip("How far the film moves between two passes of the head. 0 = the program calculates it (recommended).")
+        self.feed.setToolTip(_t("How far the film moves between two passes of the head. 0 = the program calculates it (recommended)."))
         self.passes.setToolTip("How many times the head prints over the same strip with colour ink. More passes = smoother, slower. "
                                "0 = from the Quality setting.")
         self.white_passes.setToolTip("The same for the white ink. White usually needs as many passes as colour or more. "
@@ -973,12 +979,12 @@ class Window(QMainWindow):
         self.layouterr = QLabel("")
         self.layouterr.setStyleSheet("color:#B00020")
         self.layouterr.setWordWrap(True)
-        self.go = QPushButton("Print ..." if FLAVOR == "sub" else "Print")
+        self.go = QPushButton(_t("Print ...") if FLAVOR == "sub" else "Print")
         ui.primary(self.go)
         self.go.clicked.connect(lambda: self.start_print(True))
-        self.save = QPushButton("Save print-ready PNG / PDF ..." if FLAVOR == "sub" else "Make print file only")
+        self.save = QPushButton(_t("Save print-ready PNG / PDF ...") if FLAVOR == "sub" else "Make print file only")
         self.save.clicked.connect(lambda: self.start_print(False))
-        self.cancel = QPushButton("Cancel")
+        self.cancel = QPushButton(_t("Cancel"))
         self.cancel.clicked.connect(lambda: self.call("/api/cancel", {}))
         self.cancel.setVisible(False)
         self.bar = QProgressBar()
@@ -987,7 +993,7 @@ class Window(QMainWindow):
         self.bar.setFixedHeight(10)
         self.jobmsg = QLabel("")
         self.jobmsg.setWordWrap(True)
-        self.dl = QPushButton("Save print file ...")
+        self.dl = QPushButton(_t("Save print file ..."))
         self.dl.setVisible(False)
         self.dl.clicked.connect(self.download)
         for wdg in (self.preset, self.profile, self.intent, self.white_mode, self.out_dpi):
@@ -1104,11 +1110,11 @@ class Window(QMainWindow):
         g.setHorizontalSpacing(8)
         for wd in (self.ed_w, self.ed_c, self.ed_r):
             wd.setFixedWidth(110)
-        g.addWidget(QLabel("Width mm"), 0, 0)
+        g.addWidget(QLabel(_t("Width mm")), 0, 0)
         g.addWidget(self.ed_w, 0, 1)
-        g.addWidget(QLabel("Copies"), 1, 0)
+        g.addWidget(QLabel(_t("Copies")), 1, 0)
         g.addWidget(self.ed_c, 1, 1)
-        g.addWidget(QLabel("Rotate"), 2, 0)
+        g.addWidget(QLabel(_t("Rotate")), 2, 0)
         g.addWidget(self.ed_r, 2, 1)
         g.setColumnStretch(2, 1)
         return w
@@ -1226,7 +1232,7 @@ class Window(QMainWindow):
         g = QGridLayout(w)
         g.setContentsMargins(10, 4, 10, 0)
         g.setSpacing(3)
-        g.addWidget(QLabel("Move"), 1, 0)
+        g.addWidget(QLabel(_t("Move")), 1, 0)
         for text, dx, dy, r, c in (("\u2191", 0, -1, 0, 2), ("\u2190", -1, 0, 1, 1), ("\u2192", 1, 0, 1, 3), ("\u2193", 0, 1, 2, 2)):
             b = QPushButton(text)
             b.setFixedSize(30, 26)
@@ -1235,7 +1241,7 @@ class Window(QMainWindow):
             b.setAutoRepeatInterval(120)
             b.clicked.connect(lambda _=False, dx=dx, dy=dy: self.nudge(dx, dy))
             g.addWidget(b, r, c)
-        g.addWidget(QLabel("Step"), 3, 0)
+        g.addWidget(QLabel(_t("Step")), 3, 0)
         self.step.setFixedWidth(96)
         g.addWidget(self.step, 3, 1, 1, 3)
         g.setColumnStretch(4, 1)
@@ -1276,9 +1282,9 @@ class Window(QMainWindow):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         v.addWidget(self._bar_title("Printer"))
-        drv = QPushButton("Driver help ...")
+        drv = QPushButton(_t("Driver help ..."))
         drv.clicked.connect(self.driver_help)
-        sv = QPushButton("Save port")
+        sv = QPushButton(_t("Save port"))
         sv.clicked.connect(self.conn_save)
         # the port list fills the width of the panel; "Save port" sits under it (always visible)
         for cb in (self.model, self.device):
@@ -1346,7 +1352,7 @@ class Window(QMainWindow):
         lv = QVBoxLayout(left)
         lv.setContentsMargins(14, 14, 14, 14)
         lv.setSpacing(8)
-        qt_ = QLabel("PRINT QUEUE")
+        qt_ = QLabel(_t("PRINT QUEUE"))
         qt_.setStyleSheet("/*dg-keep*/font-size:11px; font-weight:700; color:#BBA6CF; letter-spacing:1px; background:transparent;")
         lv.addWidget(qt_)
         self._queue_box = lv
@@ -1390,7 +1396,7 @@ class Window(QMainWindow):
         rot.setIconSize(QSize(20, 20))
         rot.setFixedSize(28, 28)
         rot.setStyleSheet("QPushButton{padding:0;}")
-        rot.setToolTip("Rotate the selected artwork by 90 degrees")
+        rot.setToolTip(_t("Rotate the selected artwork by 90 degrees"))
         rot.clicked.connect(self.rotate_selected)
         ar.addWidget(rot)
         for text, mode, tip in self.ALIGN:
@@ -1486,20 +1492,20 @@ class Window(QMainWindow):
         self.strip.viewport().setAutoFillBackground(False)
         self.strip.setMouseTracking(True)
         self.strip.currentRowChanged.connect(self._strip_clicked)
-        self.strip.setToolTip("Click a picture to choose it - the x on the right takes it off the page")
+        self.strip.setToolTip(_t("Click a picture to choose it - the x on the right takes it off the page"))
         self.strip.setItemDelegate(QueueRow(self.strip))
         self.strip.viewport().installEventFilter(self)
         self.strip.setContextMenuPolicy(Qt.CustomContextMenu)
         self.strip.customContextMenuRequested.connect(self._queue_menu)
         lv = self._queue_box
         lv.addWidget(self.strip, 1)
-        info_t = QLabel("IMAGE")
+        info_t = QLabel(_t("IMAGE"))
         info_t.setStyleSheet("/*dg-keep*/font-size:11px; font-weight:700; color:#BBA6CF; letter-spacing:1px; background:transparent;")
         lv.addWidget(info_t)
         lv.addWidget(self.info)
         self.sel_thumb.setParent(self)
         self.sel_thumb.hide()
-        self.add_btn.setText("  Add image")
+        self.add_btn.setText(_t("  Add image"))
         fr = getattr(ui, "_dg_frame", None)
         if fr is not None:
             self.add_btn.setIcon(fr.stroke_icon("M12 5v14M5 12h14", 16, "#F3EAF7", 2.0))
@@ -1521,9 +1527,9 @@ class Window(QMainWindow):
         if it is not None:
             row = self.strip.row(it)
             if 0 <= row < len(items):
-                m.addAction("Remove from the queue", lambda: self.remove_item(items[row]["index"]))
-        m.addAction("Add image …", self.pick_files)
-        a = m.addAction("Remove all", self.clear_items)
+                m.addAction(_t("Remove from the queue"), lambda: self.remove_item(items[row]["index"]))
+        m.addAction(_t("Add image …"), self.pick_files)
+        a = m.addAction(_t("Remove all"), self.clear_items)
         a.setEnabled(bool(items))
         m.exec(self.strip.viewport().mapToGlobal(pos))
 
@@ -1609,7 +1615,7 @@ class Window(QMainWindow):
         g = QGridLayout(body)
         g.setContentsMargins(12, 12, 12, 12)
         # head
-        b1 = QGroupBox("Print head")
+        b1 = QGroupBox(_t("Print head"))
         v = QVBoxLayout(b1)
         t = QLabel("Put DTF film in the rear tray for the nozzle check and look at it against something dark, otherwise you cannot see "
                    "the white lines.")
@@ -1622,7 +1628,7 @@ class Window(QMainWindow):
             r.addWidget(b)
         r.addStretch()
         v.addLayout(r)
-        n = QLabel("Power cleaning uses a lot of ink and fills the waste pad. Use it only if 2-3 normal cleanings did not help.")
+        n = QLabel(_t("Power cleaning uses a lot of ink and fills the waste pad. Use it only if 2-3 normal cleanings did not help."))
         n.setStyleSheet("color:gray")
         n.setWordWrap(True)
         v.addWidget(n)
@@ -1631,13 +1637,13 @@ class Window(QMainWindow):
         v.addWidget(self.mmsg)
         g.addWidget(b1, 0, 0)
         # alignment
-        b2 = QGroupBox("Head alignment")
+        b2 = QGroupBox(_t("Head alignment"))
         v = QVBoxLayout(b2)
         t = QLabel("1. Print the pattern on plain paper.  2. In each of the 4 blocks pick the number of the smoothest pair of lines "
                    "(1-15).  3. Save.")
         t.setWordWrap(True)
         v.addWidget(t)
-        pb = QPushButton("Print alignment pattern")
+        pb = QPushButton(_t("Print alignment pattern"))
         pb.clicked.connect(lambda: self.maint("align_print"))
         v.addWidget(pb, 0, Qt.AlignLeft)
         r = QHBoxLayout()
@@ -1646,16 +1652,16 @@ class Window(QMainWindow):
             s.setValue(8)
             r.addWidget(QLabel(f"#{i + 1}"))
             r.addWidget(s)
-        sv = QPushButton("Save to printer")
+        sv = QPushButton(_t("Save to printer"))
         sv.clicked.connect(self.align_save)
         r.addWidget(sv)
         r.addStretch()
         v.addLayout(r)
         g.addWidget(b2, 1, 0)
         # tests
-        b3 = QGroupBox("Test prints")
+        b3 = QGroupBox(_t("Test prints"))
         v = QVBoxLayout(b3)
-        t = QLabel("Channel check prints one labelled block per ink to confirm " + ("C M Y K (light inks optional)" if FLAVOR == "sub" else "Y K W W M C") + ". The density chart shows how much ink each "
+        t = QLabel(_t("Channel check prints one labelled block per ink to confirm ") + ("C M Y K (light inks optional)" if FLAVOR == "sub" else "Y K W W M C") + ". The density chart shows how much ink each "
                    "channel can take before it floods the film.")
         t.setWordWrap(True)
         v.addWidget(t)
@@ -1668,13 +1674,13 @@ class Window(QMainWindow):
         v.addLayout(r)
         g.addWidget(b3, 2, 0)
         # ink
-        b4 = QGroupBox("Ink counters")
+        b4 = QGroupBox(_t("Ink counters"))
         v = QVBoxLayout(b4)
         t = QLabel("What the printer believes is left. After refilling, reset the counters on the printer itself (hold the ink button "
                    "until the light changes).")
         t.setWordWrap(True)
         v.addWidget(t)
-        rb = QPushButton("Read from printer")
+        rb = QPushButton(_t("Read from printer"))
         rb.clicked.connect(self.read_ink)
         v.addWidget(rb, 0, Qt.AlignLeft)
         self.inkrow = QHBoxLayout()
@@ -1683,12 +1689,12 @@ class Window(QMainWindow):
         v.addWidget(self.inkmsg)
         g.addWidget(b4, 0, 1, 2, 1)
         # keepalive
-        b5 = QGroupBox("Keep-alive (stops the white ink from clogging)")
+        b5 = QGroupBox(_t("Keep-alive (stops the white ink from clogging)"))
         f = QFormLayout(b5)
-        self.ka_enabled = QCheckBox("Enabled")
+        self.ka_enabled = QCheckBox(_t("Enabled"))
         self.ka_hours = ispin(4, 96)
         self.ka_height = ispin(2, 20)
-        self.ka_white = QCheckBox("White only")
+        self.ka_white = QCheckBox(_t("White only"))
         self.ka_qf = ispin(0, 23)
         self.ka_qt = ispin(0, 23)
         f.addRow("", self.ka_enabled)
@@ -1697,7 +1703,7 @@ class Window(QMainWindow):
         f.addRow("", self.ka_white)
         f.addRow("Quiet from (hour)", self.ka_qf)
         f.addRow("Quiet until (hour)", self.ka_qt)
-        sv = QPushButton("Save")
+        sv = QPushButton(_t("Save"))
         sv.clicked.connect(self.ka_save)
         f.addRow("", sv)
         self.kamsg = QLabel("")
@@ -1716,7 +1722,7 @@ class Window(QMainWindow):
         body = QWidget()
         outer = QVBoxLayout(body)
         outer.setContentsMargins(12, 12, 12, 0)
-        sb = QGroupBox("Printer status")                  # the same as in the header, so it is there when the header is hidden
+        sb = QGroupBox(_t("Printer status"))                  # the same as in the header, so it is there when the header is hidden
         sv = QHBoxLayout(sb)
         self.pill2 = QLabel(self.pill.text())
         self.pill2.setStyleSheet("color:#4A1F6E; font-size:14px; font-weight:600; padding:4px 2px")
@@ -1727,23 +1733,23 @@ class Window(QMainWindow):
         outer.addWidget(inner)
         g = QGridLayout(inner)
         g.setContentsMargins(0, 12, 0, 12)
-        b1 = QGroupBox("Printer colour profile")
+        b1 = QGroupBox(_t("Printer colour profile"))
         v = QVBoxLayout(b1)
         t = QLabel("Colour profiles are not included with Digonto. Add the CMYK colour profile (.icc / .icm) of your own printer - "
                    "from your printer or ink seller, or your RIP software - with the button below. Then choose it in the Print tab.")
         t.setWordWrap(True)
         v.addWidget(t)
-        pb = QPushButton("Add profile (.icc / .icm) ...")
+        pb = QPushButton(_t("Add profile (.icc / .icm) ..."))
         pb.clicked.connect(self.add_profile)
         v.addWidget(pb, 0, Qt.AlignLeft)
         self.iccmsg = QLabel("")
         v.addWidget(self.iccmsg)
         g.addWidget(b1, 0, 0)
-        b3 = QGroupBox("Advanced")
+        b3 = QGroupBox(_t("Advanced"))
         f = QFormLayout(b3)
         self.til = ispin(100, 400, 10)
         self.alpha = ispin(1, 99)
-        self.colour_first = QCheckBox("Colour first, white on top (DTF)")
+        self.colour_first = QCheckBox(_t("Colour first, white on top (DTF)"))
         for lab, wd in (("Total colour ink limit (%)", self.til), ("Transparency cut-off (%)", self.alpha)):
             f.addRow(lab, wd)
         f.addRow("", self.colour_first)
@@ -1753,7 +1759,7 @@ class Window(QMainWindow):
         if FLAVOR == "sub":
             b3.hide()
         g.addWidget(b3, 0, 1, 2, 1)
-        b4 = QGroupBox("Layout")
+        b4 = QGroupBox(_t("Layout"))
         f = QFormLayout(b4)
         self.spacing = dspin(0, 30, 0.5)
         self.top = dspin(0, 50, 0.5)
@@ -1762,7 +1768,7 @@ class Window(QMainWindow):
         for wd in (self.spacing, self.top):
             wd.valueChanged.connect(self.settings_changed)
         g.addWidget(b4, 2, 0)
-        b5 = QGroupBox("Printer driver setup")
+        b5 = QGroupBox(_t("Printer driver setup"))
         v5 = QVBoxLayout(b5)
         t5 = QLabel("Steps to install and check the printer driver for your system (Windows, macOS, Ubuntu), with links to the Epson "
                     "support page and the system printer settings. The printer model and port are set in the Print tab > Printer."
@@ -1771,7 +1777,7 @@ class Window(QMainWindow):
                     "with links to the Epson support page and the system printer settings.")
         t5.setWordWrap(True)
         v5.addWidget(t5)
-        drv = QPushButton("Printer / driver setup help ...")
+        drv = QPushButton(_t("Printer / driver setup help ..."))
         drv.clicked.connect(self.driver_help)
         v5.addWidget(drv, 0, Qt.AlignLeft)
         g.addWidget(b5, 2, 1)
@@ -1789,7 +1795,7 @@ class Window(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(14, 14, 14, 14)
-        b = QGroupBox("Printer")
+        b = QGroupBox(_t("Printer"))
         f = QFormLayout(b)
         self.drv_printer = QComboBox()
         from PySide6.QtPrintSupport import QPrinterInfo
@@ -1801,16 +1807,16 @@ class Window(QMainWindow):
         self.drv_printer.currentIndexChanged.connect(self.drv_save)
         f.addRow("Print maintenance pages on", self.drv_printer)
         v.addWidget(b)
-        b2 = QGroupBox("Weekly keep-alive")
+        b2 = QGroupBox(_t("Weekly keep-alive"))
         f2 = QFormLayout(b2)
-        self.drv_weekly = QCheckBox("Remind me once a week to print the keep-alive page (stops the nozzles drying out)")
+        self.drv_weekly = QCheckBox(_t("Remind me once a week to print the keep-alive page (stops the nozzles drying out)"))
         self.drv_weekly.setChecked(st["weekly"])
         self.drv_weekly.toggled.connect(self.drv_save)
         self.drv_last = QLabel("")
         f2.addRow(self.drv_weekly)
         f2.addRow("Last done", self.drv_last)
         v.addWidget(b2)
-        b3 = QGroupBox("Now")
+        b3 = QGroupBox(_t("Now"))
         h = QHBoxLayout(b3)
         for text, fn in (("Print nozzle check", lambda: self.drv_print_page("check")),
                          ("Print keep-alive page", lambda: self.drv_print_page("keepalive")),
@@ -1905,7 +1911,7 @@ class Window(QMainWindow):
                    "Unplug and re-plug the USB cable, or switch the printer off and on, if it is not found.")
             sysurl = ""
         m = QMessageBox(self)
-        m.setWindowTitle("Printer / driver setup")
+        m.setWindowTitle(_t("Printer / driver setup"))
         m.setText(txt)
         b1 = m.addButton("Open Epson support page", QMessageBox.ActionRole)
         b2 = m.addButton("Open system printer settings", QMessageBox.ActionRole) if sysurl else None
@@ -2068,7 +2074,7 @@ class Window(QMainWindow):
             rm = QPushButton("\u00d7")
             rm.setFixedWidth(28)
             rm.setStyleSheet("QPushButton{padding:2px 0; font-size:16px;}")
-            rm.setToolTip("Remove this artwork")
+            rm.setToolTip(_t("Remove this artwork"))
             rm.clicked.connect(lambda _=False, i=it["index"]: self.remove_item(i))
             for c, wd in ((1, wsp), (2, csp), (3, rot), (4, rm)):
                 t.setCellWidget(r, c, wd)
@@ -2113,7 +2119,7 @@ class Window(QMainWindow):
         x.setFixedSize(20, 20)
         x.move(THUMB_SIZE + 16 - 20, 0)
         x.setCursor(Qt.PointingHandCursor)
-        x.setToolTip("Remove this artwork")
+        x.setToolTip(_t("Remove this artwork"))
         x.setStyleSheet("QPushButton{background:#C2395C; color:white; border:none; border-radius:10px; padding:0; font-size:14px;}"
                         "QPushButton:hover{background:#8A2150;}")
         x.clicked.connect(lambda _=False, i=it["index"]: self.remove_item(i))
@@ -2140,7 +2146,7 @@ class Window(QMainWindow):
             self.call("/api/clear", {}, then=lambda _: self.refresh(True))
 
     def pick_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, "Choose artwork", "", "Artwork (*.png *.jpg *.jpeg *.tif *.tiff *.pdf *.svg *.webp *.bmp)")
+        fs, _ = QFileDialog.getOpenFileNames(self, _t("Choose artwork"), "", "Artwork (*.png *.jpg *.jpeg *.tif *.tiff *.pdf *.svg *.webp *.bmp)")
         if fs:
             self.add_files(fs)
 
@@ -2148,7 +2154,7 @@ class Window(QMainWindow):
         files = [f for f in files if os.path.isfile(f)]
         if not files:
             return
-        self.jobmsg.setText("Adding artwork ...")
+        self.jobmsg.setText(_t("Adding artwork ..."))
 
         def work():
             for f in files:
@@ -2255,7 +2261,7 @@ class Window(QMainWindow):
 
     # ---- sublimation: print through the printer driver
     def _fetch_page(self, fmt, then):
-        self.jobmsg.setText("Preparing the print-ready page ...")
+        self.jobmsg.setText(_t("Preparing the print-ready page ..."))
         dpi = self.out_dpi.currentData() or 600
 
         def work():
@@ -2285,7 +2291,7 @@ class Window(QMainWindow):
             pr.setPageSize(QPageSize(QSizeF(wmm, hmm), QPageSize.Millimeter))
             pr.setPageMargins(__import__("PySide6.QtCore", fromlist=["QMarginsF"]).QMarginsF(0, 0, 0, 0), QPageLayout.Millimeter)
             dlg = QPrintDialog(pr, self)
-            dlg.setWindowTitle("Print (turn the driver's colour management OFF)")
+            dlg.setWindowTitle(_t("Print (turn the driver's colour management OFF)"))
             if dlg.exec() != QPrintDialog.Accepted:
                 return
             painter = QPainter(pr)
@@ -2293,11 +2299,11 @@ class Window(QMainWindow):
             target = pr.pageRect(QPrinter.DevicePixel)
             painter.drawImage(QRectF(0, 0, target.width(), target.height()), img)
             painter.end()
-            self.jobmsg.setText("Sent to the printer driver.")
+            self.jobmsg.setText(_t("Sent to the printer driver."))
         self._fetch_page("png", go)
 
     def driver_save(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Save print-ready page", "print-ready.png", "PNG image (*.png);;PDF (*.pdf)")
+        p, _ = QFileDialog.getSaveFileName(self, _t("Save print-ready page"), "print-ready.png", "PNG image (*.png);;PDF (*.pdf)")
         if not p:
             return
         fmt = "pdf" if p.lower().endswith(".pdf") else "png"
@@ -2311,7 +2317,7 @@ class Window(QMainWindow):
     def download(self):
         if not self.last_file:
             return
-        p, _ = QFileDialog.getSaveFileName(self, "Save print file", self.last_file)
+        p, _ = QFileDialog.getSaveFileName(self, _t("Save print file"), self.last_file)
         if not p:
             return
         name = self.last_file
@@ -2323,22 +2329,22 @@ class Window(QMainWindow):
 
     # ------------------------------------------------------------------ maintenance
     def maint(self, action):
-        if action == "power" and QMessageBox.question(self, "Power cleaning", "Power cleaning uses a lot of ink. Continue?") != QMessageBox.Yes:
+        if action == "power" and QMessageBox.question(self, _t("Power cleaning"), "Power cleaning uses a lot of ink. Continue?") != QMessageBox.Yes:
             return
         self.mmsg.setText("")
-        self.call(f"/api/maint/{action}", {}, then=lambda _: self.mmsg.setText("Sent to printer."),
+        self.call(f"/api/maint/{action}", {}, then=lambda _: self.mmsg.setText(_t("Sent to printer.")),
                   err=lambda m: self.mmsg.setText(f"<span style='color:#B00020'>{m}</span>"))
 
     def align_save(self):
         ch = [s.value() for s in self.aln]
         self.call("/api/maint/align_apply", {"choices": ch},
-                  then=lambda _: self.mmsg.setText("Alignment saved. Print the pattern again: the best pair should now be in the middle (8)."))
+                  then=lambda _: self.mmsg.setText(_t("Alignment saved. Print the pattern again: the best pair should now be in the middle (8).")))
 
     def test_print(self, kind):
         self.call(f"/api/test/{kind}", {"send": True}, then=lambda _: (self.tabs.setCurrentIndex(0), self.refresh(False)))
 
     def read_ink(self):
-        self.inkmsg.setText("Reading ...")
+        self.inkmsg.setText(_t("Reading ..."))
 
         def then(res):
             self.inkmsg.setText("")
@@ -2368,7 +2374,7 @@ class Window(QMainWindow):
         self.call("/api/config", {"keepalive": {"enabled": self.ka_enabled.isChecked(), "hours": self.ka_hours.value(),
                                                 "height_mm": self.ka_height.value(), "white_only": self.ka_white.isChecked(),
                                                 "quiet_from": self.ka_qf.value(), "quiet_to": self.ka_qt.value()}},
-                  then=lambda _: self.kamsg.setText("Saved."))
+                  then=lambda _: self.kamsg.setText(_t("Saved.")))
 
     def conn_save(self):
         self.call("/api/config", {"device": self.device.currentText().strip()},
@@ -2376,7 +2382,7 @@ class Window(QMainWindow):
                                   self.refresh(True)))
 
     def add_profile(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Printer profile", "", "ICC profile (*.icc *.icm)")
+        p, _ = QFileDialog.getOpenFileName(self, _t("Printer profile"), "", "ICC profile (*.icc *.icm)")
         if not p:
             return
         run_async(self.holders, lambda: self.api.upload("/api/profile", "file", p),
