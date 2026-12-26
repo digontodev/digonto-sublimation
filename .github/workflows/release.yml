@@ -86,7 +86,8 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/') || inputs.publish
+    # publish even if GitHub had no Apple-chip Mac free (that build then shows as cancelled, not failed)
+    if: always() && (startsWith(github.ref, 'refs/tags/') || inputs.publish) && !contains(needs.*.result, 'failure')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
